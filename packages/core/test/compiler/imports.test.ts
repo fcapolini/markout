@@ -45,6 +45,22 @@ describe("Compiler Imports", () => {
     expect(Array.isArray(result.source.errors)).toBe(true);
   });
 
+  it("locates a missing argument in the page and its declaration in the imported file", async () => {
+    fs.writeFileSync(
+      path.join(tempDir, "button.htm"),
+      '<lib><:define tag="ui-btn:button"\n  ::label>${label}</:define></lib>'
+    );
+    fs.writeFileSync(
+      path.join(tempDir, "use.html"),
+      '<html><head><:import src="button.htm" /></head>\n<body>\n<ui-btn id="m" /></body></html>'
+    );
+    const page = await compiler.compile("/use.html");
+    expect(page.errors).toHaveLength(1);
+    expect(page.errors[0].msg).toBe('<ui-btn> requires "::label", declared in /button.htm:2');
+    expect(page.errors[0].loc?.source).toBe("/use.html");
+    expect(page.errors[0].loc?.start.line).toBe(3);
+  });
+
   it("should handle missing imported fragments with error", async () => {
     // Create main page with missing import reference
     const mainContent = `<html>

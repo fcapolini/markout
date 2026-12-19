@@ -906,6 +906,13 @@ markup**, which can hold state of its own the way any native element can.
           :on-click=${() => count++}>${count}</bs-alert>
 ```
 
+On a `<:define>`, a parameter with no default is **required**. For example,
+`<:define tag="ui-btn:button" ::label ::tone="warm">` requires every
+`<ui-btn>` to pass `::label`. Omitting `::tone` keeps the default `"warm"`.
+The compiler checks presence only. At a usage site, a bare `::label` still
+passes `true`. To keep a default of `true` in a definition, write
+`::label=${true}`.
+
 An **argument** goes to the component. It overrides the default, the
 definition's body reads it, and its own expression resolves out at the call
 site — which is what makes the pass-through idiom mean what it looks like:
