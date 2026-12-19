@@ -111,6 +111,45 @@ describe('a name the tag does take', () => {
   });
 });
 
+describe('required parameters', () => {
+  const definition =
+    '<:define tag="x-box:div"\n  ::label ::tone="warm">' +
+    '${label}|${tone}</:define>';
+
+  it('points to each missing argument and names the declaration line', () => {
+    const page = new Page(parse(
+      '<html><body>' + definition +
+      '\n<x-box />\n<x-box ::label="set" />\n<x-box ::tone="cold" /></body></html>',
+      'example.htm'
+    ));
+    stage1load(page);
+    const errors = page.errors.filter(e => e.type === 'error');
+    expect(errors.map(e => e.loc?.start.line)).toStrictEqual([3, 5]);
+    for (const error of errors) {
+      expect(error.msg).toBe('<x-box> requires "::label", declared in example.htm:2');
+    }
+  });
+
+  it('accepts a bare argument as true and keeps explicit defaults optional', () => {
+    const p = render(
+      '<html><body>' + definition +
+      '<x-box ::label /><x-box ::label="" /><x-box ::label=${false} /></body></html>'
+    );
+    expect(p.errors).toStrictEqual([]);
+    expect(p.body()).toContain('>true|warm</div>');
+    expect(p.body()).toContain('>|warm</div>');
+    expect(p.body()).toContain('>false|warm</div>');
+  });
+
+  it('does not count the loop alias as an argument', () => {
+    const p = render(
+      '<html><body><:define tag="x-row:div" ::data>${data}</:define>' +
+      '<x-row :for-each=${[1, 2]} /></body></html>'
+    );
+    expect(p.errors).toStrictEqual(['<x-row> requires "::data", declared in usage-locals.html:1']);
+  });
+});
+
 describe('a replicated usage', () => {
   it('gives every replica a local of its own', () => {
     const p = render(

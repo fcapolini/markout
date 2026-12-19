@@ -1855,6 +1855,19 @@ function expandCustomTagUsages(page: Page): void {
       // is the scope that carries those values and the one the runtime sees
       page.usageInstances.set(loadedUsageScope, scope);
     }
+    // A bare argument also has a null value, but replaces the declaration.
+    // A local or loop alias leaves the original Value in place.
+    defScope.parameters?.forEach(name => {
+      const declaration = defScope.values.get(name);
+      if (declaration?.value !== null || scope.values.get(name) !== declaration) return;
+      const { source, start } = declaration.node.loc;
+      addError(
+        page,
+        `<${tagName}> requires "${PARAMETER_MARKER}${name}", declared in ` +
+          `${source ?? page.source.fname}:${start.line}`,
+        usageEl.loc
+      );
+    });
     settleComposite(page, scope, defScope, usageEl, tagName);
     // an instance composes the DEFINITION's element, so a `class+=` written
     // here is contributing to the class that definition sets. Declared now
