@@ -813,7 +813,12 @@ function parseExpression(
     });
     return unwrapParens(exp);
   } catch (err) {
-    errors.push(new PageError('error', `${err}`, src.loc(i1, i1)));
+    // Acorn reports an absolute offset even when parsing from i1.
+    const pos =
+      err instanceof SyntaxError && 'pos' in err && typeof err.pos === 'number'
+        ? err.pos
+        : i1;
+    errors.push(new PageError('error', `${err}`, src.loc(pos, pos)));
     // abort parsing
     throw new ParseAbort();
   }

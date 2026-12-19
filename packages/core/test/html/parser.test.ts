@@ -104,6 +104,20 @@ describe('attribute names', () => {
   });
 });
 
+describe('expression errors', () => {
+  it('points to the bad token inside a text interpolation', () => {
+    const source = parser.parse('<html>${[1; 2]}</html>', 'test');
+    assert.equal(source.errors.length, 1);
+    assert.deepEqual(source.errors[0].loc?.start, { line: 1, column: 10 });
+  });
+
+  it('keeps the source line and column in a multiline attribute', () => {
+    const source = parser.parse('<html :x="${[1,\n  2; 3]}"></html>', 'test');
+    assert.equal(source.errors.length, 1);
+    assert.deepEqual(source.errors[0].loc?.start, { line: 2, column: 3 });
+  });
+});
+
 describe('atomic text (<style>/<title>)', () => {
   function styleTextOf(markup: string) {
     const source = parser.parse(markup, 'test');
