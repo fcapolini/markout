@@ -93,6 +93,30 @@ describe('attribute names', () => {
     assert.deepEqual(attrsOf('<html data-x.y="1"></html>').names, ['data-x.y']);
   });
 
+  it('keeps punctuation and Unicode in HTML attribute names', () => {
+    const { root } = attrsOf(
+      '<button @click="x()" #slot [prop]="1" (evt)="y" %x ^y ~z café 🌱>hi</button>'
+    );
+    assert.deepEqual(root.attributes.map(a => [a.name, a.value]), [
+      ['@click', 'x()'], ['#slot', null], ['[prop]', '1'], ['(evt)', 'y'],
+      ['%x', null], ['^y', null], ['~z', null], ['café', null], ['🌱', null],
+    ]);
+  });
+
+  it('keeps composite operators with the name, stopping at =', () => {
+    const { names } = attrsOf('<html class+="a" class!="b" class-="c"/>');
+    assert.deepEqual(names, ['class+', 'class!', 'class-']);
+  });
+
+  it('points to invalid attribute names instead of blaming the tag', () => {
+    for (const bad of ['=', '"', "'", '\u0001', '\u007f', '\ufdd0', '\u{1ffff}']) {
+      const source = parser.parse('<html ' + bad + 'x></html>', 'test');
+      assert.equal(source.errors.length, 1);
+      assert.match(source.errors[0].msg, /attribute name/i);
+      assert.equal(source.errors[0].loc?.start.column, 6);
+    }
+  });
+
   it('does not accept $ in attribute names', () => {
     // the tag ends at `$`, so what follows lexes as an attribute instead
     const source = parser.parse('<html $x></html>', 'test');
