@@ -27,9 +27,6 @@ const EQ = '='.charCodeAt(0);
 const QUOT = '"'.charCodeAt(0);
 const APOS = "'".charCodeAt(0);
 const DOLLAR = '$'.charCodeAt(0);
-const STAR = '*'.charCodeAt(0);
-const PLUS = '+'.charCodeAt(0);
-const BANG = '!'.charCodeAt(0);
 const LEXP = '${';
 const REXP = '}'.charCodeAt(0);
 
@@ -234,6 +231,10 @@ function parseElement(
   return i1;
 }
 
+// Keep punctuation (including + and ! in class+= and class!=) up to
+// the first HTML delimiter, control or Unicode noncharacter.
+const ATTRIBUTE_NAME = /[^ "'/=>\p{Cc}\p{Noncharacter_Code_Point}]+/uy;
+
 function parseAttributes(
   e: dom.ServerElement,
   src: Source,
@@ -242,7 +243,15 @@ function parseAttributes(
 ) {
   const s = src.s;
   let i1 = skipBlanksAndComments(s, i2);
-  while ((i2 = skipName(src, i1, true)) > i1) {
+  while (i1 < s.length && s.charCodeAt(i1) !== GT && s.charCodeAt(i1) !== SLASH) {
+    ATTRIBUTE_NAME.lastIndex = i1;
+    if (!ATTRIBUTE_NAME.test(s)) {
+      errors.push(
+        new PageError('error', 'Invalid attribute name', src.loc(i1, i1))
+      );
+      throw new ParseAbort();
+    }
+    i2 = ATTRIBUTE_NAME.lastIndex;
     const name = s.substring(i1, i2);
     if (name.charCodeAt(0) === DOLLAR) {
       errors.push(
@@ -877,9 +886,10 @@ function skipBlanks(s: string, i: number) {
 }
 
 function skipBlanksAndComments(s: string, i: number) {
-  i = skipBlanks(s, i);
   while (i < s.length) {
-    if (s.startsWith('//', i)) {
+    if (' \t\n\r\f'.includes(s[i])) {
+      i++;
+    } else if (s.startsWith('//', i)) {
       const i2 = s.indexOf('\n', i + 2);
       if (i2 < 0) {
         return s.length;
@@ -894,7 +904,6 @@ function skipBlanksAndComments(s: string, i: number) {
     } else {
       return i;
     }
-    i = skipBlanks(s, i);
   }
   return i;
 }
@@ -933,15 +942,7 @@ function skipContent(
   return null;
 }
 
-/**
- * Attribute names accept characters tag names don't: `.`, `:` for directive
- * attributes (`:aka`, `:if`, `:foreach`), `*` for wildcard class bindings
- * (`:class-badge-*`), and `+`/`!` for the composite-attribute operators
- * (`class+=`, `class!=`). The lexer stays permissive about where they
- * appear — which names are meaningful is the compiler's judgement, not the
- * parser's.
- */
-function skipName(src: Source, i: number, isAttribute = false) {
+function skipName(src: Source, i: number) {
   const s = src.s;
   while (i < s.length) {
     const code = s.charCodeAt(i);
@@ -951,15 +952,6 @@ function skipName(src: Source, i: number, isAttribute = false) {
       (code < '0'.charCodeAt(0) || code > '9'.charCodeAt(0)) &&
       code != DASH &&
       code != '_'.charCodeAt(0) &&
-      // `+` is here for `class+=` / `style+=`; their `-=` counterparts need
-      // nothing, DASH being a name character already. `!` is `class!=` /
-      // `style!=`, the same family's third form
-      (!isAttribute ||
-        (code != '.'.charCodeAt(0) &&
-          code != DOLLAR &&
-          code != STAR &&
-          code != PLUS &&
-          code != BANG)) &&
       code != ':'.charCodeAt(0)
     ) {
       break;
